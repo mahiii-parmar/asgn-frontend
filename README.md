@@ -1,36 +1,101 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# ASGN.IN — Assign. Track. Done.
+
+Modern SaaS task management and team collaboration platform for Indian SMEs, CA firms, logistics companies, agencies, and operations teams.
+
+## Tech Stack
+
+- **Web**: Next.js 16 (App Router) + React 19 + TypeScript
+- **Mobile**: React Native (Expo) with Expo Router
+- **Styling**: Tailwind CSS v4 + shadcn/ui-style components
+- **State**: Zustand
+- **Data Fetching**: TanStack Query
+- **Forms**: React Hook Form + Zod
+- **Charts**: Recharts
+- **Drag & Drop**: @dnd-kit
+- **Animations**: Framer Motion
+- **Real-time ready**: Socket.IO client
+
+## Project Structure
+
+```
+asgn-in/              # Next.js web application
+  src/
+    app/              # App Router pages
+      (auth)/         # Login, Register, Forgot Password
+      (dashboard)/    # Authenticated app screens
+      (public)/       # Landing, Pricing
+    components/       # UI, layout, tasks, projects, charts
+    hooks/            # Custom hooks
+    stores/           # Zustand stores
+    lib/              # Utils, constants, mock data
+    types/            # TypeScript interfaces
+
+asgn-in-mobile/       # React Native mobile app (Expo)
+  app/                # Expo Router screens
+```
 
 ## Getting Started
 
-First, run the development server:
+### Web App
 
 ```bash
+cd asgn-in
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3000](http://localhost:3000)
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+**Key routes:**
+- `/landing` — Marketing homepage
+- `/pricing` — Pricing plans (₹ INR)
+- `/login` — Authentication
+- `/register` — Multi-step signup
+- `/dashboard` — Main dashboard
+- `/tasks` — List, Kanban, Calendar, Timeline views
+- `/projects` — Project management
+- `/team` — Team directory & profiles
+- `/reports` — Analytics & exports
+- `/inbox` — Notifications
+- `/calendar` — Full calendar view
+- `/settings` — Profile, org, billing, security
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+### Mobile App
 
-## Learn More
+```bash
+cd asgn-in-mobile
+npm install
+npx expo start
+```
 
-To learn more about Next.js, take a look at the following resources:
+Scan QR code with Expo Go, or run on simulator.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Features Built
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+- ✅ Complete design system (Indigo/Violet brand, dark mode)
+- ✅ Auth flow (login, 3-step register, forgot password with OTP)
+- ✅ Collapsible sidebar + header with Cmd+K search
+- ✅ Dashboard with stats, charts, activity feed
+- ✅ Task management (list, kanban DnD, calendar, timeline)
+- ✅ Task detail drawer with comments, subtasks, ratings
+- ✅ Create task modal with validation
+- ✅ Projects list/detail with tabs
+- ✅ Team directory & member profiles
+- ✅ Reports with Recharts visualizations
+- ✅ Notifications inbox with tabs
+- ✅ Calendar with month view
+- ✅ Settings (7 tabs)
+- ✅ Landing page + Pricing page
+- ✅ React Native mobile (10 screens)
 
-## Deploy on Vercel
+## Design Tokens
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+| Token | Light | Dark |
+|-------|-------|------|
+| Primary | `#4F46E5` | `#6366F1` |
+| Background | `#F8FAFC` | `#0F172A` |
+| Card | `#FFFFFF` | `#1E293B` |
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+---
+
+*Paygence Business Advisors LLP, Ahmedabad*
