@@ -109,3 +109,9 @@ export interface DashboardStats {
   overdueTasks: number;
   pendingReview: number;
 }
+
+export interface LoginPayload {
+  email: string;
+  password: string;
+  remember?: boolean;
+}

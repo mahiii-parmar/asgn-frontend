@@ -6,6 +6,8 @@ import { Toaster } from "sonner";
 import { useEffect, useState } from "react";
 import { useNotificationStore } from "@/stores";
 import { notifications as mockNotifications } from "@/lib/mock-data";
+import { RootContextProvider } from "@/context/rootContextProvider";
+import { ReduxProvider } from "@/redux/ReduxProvider";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -40,13 +42,17 @@ export function Providers({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <QueryClientProvider client={queryClient}>
-      <ThemeProvider attribute="class" defaultTheme="light" enableSystem>
-        <NotificationInitializer>
-          {children}
-          <Toaster position="top-right" richColors closeButton />
-        </NotificationInitializer>
-      </ThemeProvider>
-    </QueryClientProvider>
+    <RootContextProvider>
+      <QueryClientProvider client={queryClient}>
+        <ReduxProvider>
+        <ThemeProvider attribute="class" defaultTheme="light" enableSystem>
+          <NotificationInitializer>
+            {children}
+            <Toaster position="top-right" richColors closeButton />
+          </NotificationInitializer>
+        </ThemeProvider>
+        </ReduxProvider>
+      </QueryClientProvider>
+    </RootContextProvider>
   );
 }

@@ -1,42 +1,28 @@
 "use client";
 
 import Link from "next/link";
-import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { z } from "zod";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Checkbox } from "@/components/ui/checkbox";
 import { useAuthStore } from "@/stores";
-import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { Form } from "@/components/common";
+import { loginSchema } from "@/schema";
+import { LoginPayload } from "@/types";
+import { InputBox } from "@/components/ui/inputbox";
+import { CustomCheckbox } from "@/components/ui/checkbox-input";
+import { useAuthentication } from "@/hooks";
 
-const schema = z.object({
-  email: z.string().email("Invalid email address"),
-  password: z.string().min(6, "Password must be at least 6 characters"),
-  remember: z.boolean().optional(),
-});
 
-type FormData = z.infer<typeof schema>;
+
 
 export default function LoginPage() {
-  const router = useRouter();
   const login = useAuthStore((s) => s.login);
-  const [loading, setLoading] = useState(false);
-
-  const {
-    register,
-    handleSubmit,
-    formState: { errors },
-  } = useForm<FormData>({
-    resolver: zodResolver(schema),
-  });
-
-  const onSubmit = async (data: FormData) => {
-    setLoading(true);
-    await new Promise((r) => setTimeout(r, 800));
+  // const [loading, setLoading] = useState(false);
+  const { handleLogin, isLoginPending: isLoading } = useAuthentication();
+  const onSubmit = async (data: LoginPayload) => {
+    console.log("login ", data)
+    const success = await handleLogin(data);
+    if (!success) return;
     login(data.email);
-    router.push("/dashboard");
+
   };
 
   return (
@@ -76,34 +62,32 @@ export default function LoginPage() {
             <p className="mt-1 text-muted-foreground">Sign in to your account</p>
           </div>
 
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-            <Input
+          <Form onSubmit={onSubmit} schema={loginSchema} className="space-y-4">
+            <InputBox
               label="Email"
               type="email"
               floating
-              error={errors.email?.message}
-              {...register("email")}
+              name="email"
             />
-            <Input
+            <InputBox
               label="Password"
               type="password"
               floating
-              error={errors.password?.message}
-              {...register("password")}
+              name="password"
             />
             <div className="flex items-center justify-between">
               <label className="flex items-center gap-2 text-sm">
-                <Checkbox {...register("remember")} />
+                <CustomCheckbox name="remember" />
                 Remember me
               </label>
               <Link href="/forgot-password" className="text-sm text-indigo-600 hover:underline dark:text-indigo-400">
                 Forgot password?
               </Link>
             </div>
-            <Button type="submit" className="w-full" loading={loading}>
+            <Button type="submit" className="w-full cursor-pointer" loading={isLoading}>
               Sign in
             </Button>
-          </form>
+          </Form>
 
           <div className="relative">
             <div className="absolute inset-0 flex items-center">

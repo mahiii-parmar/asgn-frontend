@@ -85,6 +85,26 @@ export const NAV_ITEMS = [
   { href: "/settings", label: "Settings", icon: "Settings" },
 ] as const;
 
+export const localStorageKeys = {
+  AUTH_TOKEN: "auth_token",
+  ACCESS_TOKEN: "access_token",
+  CURRENT_LANGUAGE: "current_language",
+  CART_ID: "cartId",
+  CURRENT_CURRENCY: "current_currency",
+  USER_EMAIL: "userEmail",
+  USER_PHONE: "userPhone",
+  REFRESH_TOKEN: "refresh_token",
+} as const;
+
+export const cookieStorageKey = {
+  AUTH_TOKEN: "auth_token",
+  ACCESS_TOKEN: "access_token",
+  IS_ORDER_PLACED: "order-placed",
+  IS_CART_EMPTY: "empty-cart",
+} as const;
+
+export type Tab = "login" | "register" | "signup" | "otpVerify";
+
 export const PRICING_PLANS = [
   {
     name: "Free",
