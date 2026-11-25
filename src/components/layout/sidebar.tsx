@@ -12,7 +12,6 @@ import {
   Bell,
   Settings,
   ChevronLeft,
-  ChevronDown,
   LogOut,
   Moon,
   Sun,
@@ -21,7 +20,8 @@ import { cn } from "@/lib/utils";
 import { NAV_ITEMS } from "@/lib/constants";
 import { useUIStore, useAuthStore } from "@/stores";
 import { Avatar } from "@/components/shared/avatar";
-import { organizations, projects, currentUser } from "@/lib/mock-data";
+import { useProjectList } from "@/hooks/use-org";
+import { OrgSwitcher } from "./org-switcher";
 import { useTheme } from "next-themes";
 
 const iconMap = {
@@ -38,7 +38,8 @@ const iconMap = {
 export function Sidebar() {
   const pathname = usePathname();
   const { sidebarCollapsed, toggleSidebar } = useUIStore();
-  const { logout } = useAuthStore();
+  const { logout, user } = useAuthStore();
+  const projects = useProjectList();
   const { theme, setTheme } = useTheme();
 
   return (
@@ -69,10 +70,7 @@ export function Sidebar() {
 
       {!sidebarCollapsed && (
         <div className="px-3 py-3">
-          <button className="flex w-full items-center justify-between rounded-lg border border-slate-200 px-3 py-2 text-sm hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800">
-            <span className="truncate font-medium">{organizations[0].name}</span>
-            <ChevronDown className="h-4 w-4 text-muted-foreground" />
-          </button>
+          <OrgSwitcher />
         </div>
       )}
 
@@ -103,16 +101,24 @@ export function Sidebar() {
           <div className="pt-4">
             <p className="px-3 text-xs font-semibold uppercase text-muted-foreground">Workspace</p>
             <div className="mt-2 space-y-0.5">
-              {projects.slice(0, 3).map((project) => (
+              {(projects.data ?? []).slice(0, 3).map((project) => (
                 <Link
                   key={project.id}
                   href={`/projects/${project.id}`}
                   className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-slate-600 hover:bg-slate-50 dark:text-slate-400 dark:hover:bg-slate-800"
                 >
-                  <span>{project.emoji}</span>
+                  <span
+                    className="flex h-5 w-5 shrink-0 items-center justify-center rounded bg-indigo-100 text-[10px] font-semibold text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300"
+                    aria-hidden="true"
+                  >
+                    {project.name.charAt(0).toUpperCase()}
+                  </span>
                   <span className="truncate">{project.name}</span>
                 </Link>
               ))}
+              {projects.data?.length === 0 && (
+                <p className="px-3 py-2 text-xs text-muted-foreground">No projects yet</p>
+              )}
             </div>
           </div>
         )}
@@ -132,11 +138,11 @@ export function Sidebar() {
         </button>
 
         <div className={cn("flex items-center gap-3", sidebarCollapsed && "justify-center")}>
-          <Avatar name={currentUser.name} size="sm" showOnline isOnline />
+          <Avatar name={user?.name ?? ""} src={user?.avatar ?? undefined} size="sm" showOnline isOnline />
           {!sidebarCollapsed && (
             <div className="flex-1 min-w-0">
-              <p className="text-sm font-medium truncate">{currentUser.name}</p>
-              <p className="text-xs text-muted-foreground truncate">{currentUser.email}</p>
+              <p className="text-sm font-medium truncate">{user?.name}</p>
+              <p className="text-xs text-muted-foreground truncate">{user?.email}</p>
             </div>
           )}
           {!sidebarCollapsed && (
