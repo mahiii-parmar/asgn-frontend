@@ -2,7 +2,7 @@
 
 import { memo } from "react";
 import { format, isPast, isToday } from "date-fns";
-import { MoreHorizontal, Paperclip } from "lucide-react";
+import { MessageSquare, MoreHorizontal, Paperclip } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Avatar } from "@/components/shared/avatar";
 import { PriorityIcon, StatusBadge } from "@/components/shared/badge";
@@ -24,7 +24,8 @@ export const TaskRow = memo(function TaskRow({
   onToggle,
   onClick,
 }: TaskRowProps) {
-  const isOverdue = task.dueDate && isPast(new Date(task.dueDate)) && task.status !== "done";
+  const finished = task.status === "done" || task.status === "closed" || task.status === "cancelled";
+  const isOverdue = task.dueDate && isPast(new Date(task.dueDate)) && !finished;
   const isDueToday = task.dueDate && isToday(new Date(task.dueDate));
 
   return (
@@ -50,19 +51,28 @@ export const TaskRow = memo(function TaskRow({
         className="flex-1 min-w-0 text-left"
         onClick={() => onClick?.(task.id)}
       >
-        <p className={cn("text-sm font-medium truncate", task.status === "done" && "line-through text-muted-foreground")}>
+        <p className={cn("text-sm font-medium truncate", finished && "line-through text-muted-foreground")}>
           {task.title}
         </p>
         <div className="flex items-center gap-2 mt-1">
           <span className="text-xs text-muted-foreground">{task.projectName}</span>
-          {task.attachments.length > 0 && (
-            <Paperclip className="h-3 w-3 text-muted-foreground" />
+          {task.attachmentCount > 0 && (
+            <span className="flex items-center gap-0.5 text-xs text-muted-foreground">
+              <Paperclip className="h-3 w-3" />
+              {task.attachmentCount}
+            </span>
+          )}
+          {task.commentCount > 0 && (
+            <span className="flex items-center gap-0.5 text-xs text-muted-foreground">
+              <MessageSquare className="h-3 w-3" />
+              {task.commentCount}
+            </span>
           )}
         </div>
       </button>
       <div className="hidden sm:flex items-center gap-3">
         {task.assignees[0] && (
-          <Avatar name={task.assignees[0].name} size="xs" />
+          <Avatar name={task.assignees[0].name} src={task.assignees[0].avatar ?? undefined} size="xs" />
         )}
         <PriorityIcon priority={task.priority} />
         <StatusBadge status={task.status} />
