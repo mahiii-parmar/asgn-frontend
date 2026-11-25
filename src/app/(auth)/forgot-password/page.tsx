@@ -2,24 +2,35 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ArrowLeft, Mail } from "lucide-react";
 import { toast } from "sonner";
+import { authApi } from "@/lib/auth-api";
+import { ApiError } from "@/lib/api-client";
 
 export default function ForgotPasswordPage() {
+  const router = useRouter();
   const [step, setStep] = useState<"email" | "otp" | "password">("email");
   const [email, setEmail] = useState("");
   const [otp, setOtp] = useState(["", "", "", "", "", ""]);
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [loading, setLoading] = useState(false);
 
   const handleEmailSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
-    await new Promise((r) => setTimeout(r, 1000));
-    setLoading(false);
-    toast.success("OTP sent to your email");
-    setStep("otp");
+    try {
+      await authApi.forgotPassword({ email });
+      toast.success("If that email exists, a code has been sent");
+      setStep("otp");
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Something went wrong. Please try again.");
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleOtpChange = (index: number, value: string) => {
@@ -32,21 +43,39 @@ export default function ForgotPasswordPage() {
     }
   };
 
-  const handleOtpSubmit = async (e: React.FormEvent) => {
+  const handleOtpSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (otp.join("").length !== 6) return;
-    setLoading(true);
-    await new Promise((r) => setTimeout(r, 800));
-    setLoading(false);
+    // The backend has no separate OTP-verify step for reset — the code is
+    // checked together with the new password on the final submit.
     setStep("password");
+  };
+
+  const handleResendOtp = async () => {
+    try {
+      await authApi.resendOtp({ email, purpose: "password_reset" });
+      toast.success("A new code has been sent to your email");
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Could not resend the code.");
+    }
   };
 
   const handlePasswordSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (newPassword !== confirmPassword) {
+      toast.error("Passwords do not match");
+      return;
+    }
     setLoading(true);
-    await new Promise((r) => setTimeout(r, 1000));
-    setLoading(false);
-    toast.success("Password updated successfully");
+    try {
+      await authApi.resetPassword({ email, token: otp.join(""), newPassword });
+      toast.success("Password updated successfully");
+      router.push("/login");
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Could not reset your password.");
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -104,10 +133,10 @@ export default function ForgotPasswordPage() {
                     />
                   ))}
                 </div>
-                <Button type="submit" className="w-full" loading={loading} disabled={otp.join("").length !== 6}>
+                <Button type="submit" className="w-full" disabled={otp.join("").length !== 6}>
                   Verify
                 </Button>
-                <button type="button" className="w-full text-sm text-indigo-600 hover:underline" onClick={() => setStep("email")}>
+                <button type="button" className="w-full text-sm text-indigo-600 hover:underline" onClick={handleResendOtp}>
                   Resend code
                 </button>
               </form>
@@ -121,8 +150,20 @@ export default function ForgotPasswordPage() {
                 Choose a strong password for your account
               </p>
               <form onSubmit={handlePasswordSubmit} className="space-y-4">
-                <Input label="New Password" type="password" required />
-                <Input label="Confirm Password" type="password" required />
+                <Input
+                  label="New Password"
+                  type="password"
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  required
+                />
+                <Input
+                  label="Confirm Password"
+                  type="password"
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  required
+                />
                 <Button type="submit" className="w-full" loading={loading}>
                   Reset Password
                 </Button>

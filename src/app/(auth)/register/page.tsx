@@ -18,6 +18,9 @@ import {
 import { cn } from "@/lib/utils";
 import { useRouter } from "next/navigation";
 import { useAuthStore } from "@/stores";
+import { toast } from "sonner";
+import { authApi } from "@/lib/auth-api";
+import { ApiError } from "@/lib/api-client";
 
 const step1Schema = z.object({
   name: z.string().min(2, "Name is required"),
@@ -40,6 +43,9 @@ const step3Schema = z.object({
 type Step1 = z.infer<typeof step1Schema>;
 type Step2 = z.infer<typeof step2Schema>;
 type Step3 = z.infer<typeof step3Schema>;
+
+/** 1 personal info, 2 verify OTP, 3 company details, 4 invite teammates */
+type Step = 1 | 2 | 3 | 4;
 
 function PasswordStrength({ password }: { password: string }) {
   const checks = [
@@ -77,29 +83,117 @@ function PasswordStrength({ password }: { password: string }) {
 }
 
 export default function RegisterPage() {
-  const [step, setStep] = useState(1);
+  const [step, setStep] = useState<Step>(1);
   const [formData, setFormData] = useState<Partial<Step1 & Step2 & Step3>>({});
+  const [otp, setOtp] = useState(["", "", "", "", "", ""]);
+  const [loading, setLoading] = useState(false);
   const router = useRouter();
-  const login = useAuthStore((s) => s.login);
+  const setSession = useAuthStore((s) => s.setSession);
+  const refreshProfile = useAuthStore((s) => s.refreshProfile);
 
   const form1 = useForm<Step1>({ resolver: zodResolver(step1Schema) });
   const form2 = useForm<Step2>({ resolver: zodResolver(step2Schema) });
   const form3 = useForm<Step3>({ resolver: zodResolver(step3Schema) });
 
-  const handleStep1 = (data: Step1) => {
-    setFormData((prev) => ({ ...prev, ...data }));
-    setStep(2);
+  const handleStep1 = async (data: Step1) => {
+    setLoading(true);
+    try {
+      await authApi.register({
+        email: data.email,
+        password: data.password,
+        fullName: data.name,
+        phone: data.mobile,
+      });
+      setFormData((prev) => ({ ...prev, ...data }));
+      setStep(2);
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Could not create your account. Please try again.");
+    } finally {
+      setLoading(false);
+    }
   };
 
-  const handleStep2 = (data: Step2) => {
-    setFormData((prev) => ({ ...prev, ...data }));
-    setStep(3);
+  const handleOtpChange = (index: number, value: string) => {
+    if (value.length > 1) return;
+    const newOtp = [...otp];
+    newOtp[index] = value;
+    setOtp(newOtp);
+    if (value && index < 5) {
+      document.getElementById(`otp-${index + 1}`)?.focus();
+    }
+  };
+
+  const handleVerifyOtp = async () => {
+    const code = otp.join("");
+    if (code.length !== 6 || !formData.email || !formData.password) return;
+    setLoading(true);
+    try {
+      await authApi.verifyOtp({ email: formData.email, otp: code });
+      // Verified accounts still need an explicit login to get a session —
+      // this first pair is org-less until step 3 creates/joins an org.
+      const tokens = await authApi.login({ email: formData.email, password: formData.password });
+      if ("requiresOrgSelection" in tokens) {
+        // A brand-new registrant can't already have >1 membership; treat as unexpected.
+        toast.error("Something went wrong finishing sign up. Please sign in manually.");
+        router.push("/login");
+        return;
+      }
+      setSession(tokens);
+      setStep(3);
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Verification failed. Please try again.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleResendOtp = async () => {
+    if (!formData.email) return;
+    try {
+      await authApi.resendOtp({ email: formData.email, purpose: "email_verification" });
+      toast.success("A new code has been sent to your email");
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Could not resend the code.");
+    }
+  };
+
+  const handleStep2 = async (data: Step2) => {
+    setLoading(true);
+    try {
+      const org = await authApi.createOrg({ name: data.company, timezone: "Asia/Kolkata" });
+      const refreshToken = useAuthStore.getState().refreshToken ?? undefined;
+      const tokens = await authApi.switchOrg({ orgId: org.id, refreshToken });
+      setSession(tokens);
+      setFormData((prev) => ({ ...prev, ...data }));
+      setStep(4);
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Could not set up your organization.");
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleStep3 = async (data: Step3) => {
-    setFormData((prev) => ({ ...prev, ...data }));
-    login(formData.email || "");
-    router.push("/dashboard");
+    setLoading(true);
+    try {
+      const emails = (data.invites ?? "")
+        .split(/[\n,]/)
+        .map((e) => e.trim())
+        .filter((e) => /\S+@\S+\.\S+/.test(e));
+
+      if (emails.length > 0) {
+        try {
+          await authApi.inviteMembers({ emails, role: "employee" });
+        } catch {
+          toast.error("Some invites could not be sent — you can retry from Team settings.");
+        }
+      }
+
+      await refreshProfile();
+      router.push("/dashboard");
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -114,7 +208,7 @@ export default function RegisterPage() {
 
         <div className="rounded-2xl border border-slate-100 bg-white p-8 shadow-sm dark:border-slate-700 dark:bg-slate-800">
           <div className="flex items-center justify-between mb-8">
-            {[1, 2, 3].map((s) => (
+            {[1, 2, 3, 4].map((s) => (
               <div key={s} className="flex items-center flex-1">
                 <div
                   className={cn(
@@ -124,7 +218,7 @@ export default function RegisterPage() {
                 >
                   {s}
                 </div>
-                {s < 3 && (
+                {s < 4 && (
                   <div className={cn("flex-1 h-0.5 mx-2", step > s ? "bg-indigo-600" : "bg-slate-200 dark:bg-slate-700")} />
                 )}
               </div>
@@ -139,11 +233,49 @@ export default function RegisterPage() {
               <Input label="Password" type="password" error={form1.formState.errors.password?.message} {...form1.register("password")} />
               <PasswordStrength password={form1.watch("password") || ""} />
               <Input label="Mobile Number" error={form1.formState.errors.mobile?.message} {...form1.register("mobile")} />
-              <Button type="submit" className="w-full">Continue</Button>
+              <Button type="submit" className="w-full" loading={loading}>Continue</Button>
             </form>
           )}
 
           {step === 2 && (
+            <div className="space-y-6">
+              <div>
+                <h2 className="text-xl font-semibold">Verify your email</h2>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Enter the 6-digit code sent to {formData.email}
+                </p>
+              </div>
+              <div className="flex gap-2 justify-center">
+                {otp.map((digit, i) => (
+                  <input
+                    key={i}
+                    id={`otp-${i}`}
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={1}
+                    value={digit}
+                    onChange={(e) => handleOtpChange(i, e.target.value)}
+                    className="h-12 w-10 rounded-lg border border-slate-200 text-center text-lg font-semibold focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none dark:border-slate-700 dark:bg-slate-900"
+                    aria-label={`OTP digit ${i + 1}`}
+                  />
+                ))}
+              </div>
+              <Button
+                type="button"
+                className="w-full"
+                loading={loading}
+                disabled={otp.join("").length !== 6}
+                onClick={handleVerifyOtp}
+              >
+                Verify
+              </Button>
+              <button type="button" className="w-full text-sm text-indigo-600 hover:underline" onClick={handleResendOtp}>
+                Resend code
+              </button>
+            </div>
+          )}
+
+          {step === 3 && (
             <form onSubmit={form2.handleSubmit(handleStep2)} className="space-y-4">
               <h2 className="text-xl font-semibold mb-4">Company Details</h2>
               <Input label="Company Name" error={form2.formState.errors.company?.message} {...form2.register("company")} />
@@ -170,13 +302,12 @@ export default function RegisterPage() {
                 </Select>
               </div>
               <div className="flex gap-3">
-                <Button type="button" variant="outline" onClick={() => setStep(1)} className="flex-1">Back</Button>
-                <Button type="submit" className="flex-1">Continue</Button>
+                <Button type="submit" className="flex-1" loading={loading}>Continue</Button>
               </div>
             </form>
           )}
 
-          {step === 3 && (
+          {step === 4 && (
             <form onSubmit={form3.handleSubmit(handleStep3)} className="space-y-4">
               <h2 className="text-xl font-semibold mb-4">Invite Teammates</h2>
               <p className="text-sm text-muted-foreground">Optional — you can skip and invite later</p>
@@ -193,12 +324,8 @@ export default function RegisterPage() {
                 <p className="text-xs text-rose-500">{form3.formState.errors.terms.message}</p>
               )}
               <div className="flex gap-3">
-                <Button type="button" variant="outline" onClick={() => setStep(2)} className="flex-1">Back</Button>
-                <Button type="submit" className="flex-1">Create Account</Button>
+                <Button type="submit" className="flex-1" loading={loading}>Create Account</Button>
               </div>
-              <Button type="button" variant="ghost" className="w-full text-muted-foreground" onClick={() => form3.handleSubmit(handleStep3)()}>
-                Skip for now
-              </Button>
             </form>
           )}
         </div>

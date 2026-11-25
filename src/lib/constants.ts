@@ -64,6 +64,12 @@ export const STATUS_CONFIG: Record<
     bg: "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400",
     columnColor: "border-slate-400 dark:border-slate-500",
   },
+  cancelled: {
+    label: "Cancelled",
+    color: "text-slate-400 dark:text-slate-500",
+    bg: "bg-slate-50 text-slate-500 line-through dark:bg-slate-800 dark:text-slate-500",
+    columnColor: "border-slate-300 dark:border-slate-600",
+  },
 };
 
 export const KANBAN_COLUMNS: { id: TaskStatus; title: string }[] = [
@@ -132,3 +138,24 @@ export const PRICING_PLANS = [
     highlighted: false,
   },
 ];
+
+/** Display labels for backend member roles. */
+export const MEMBER_ROLE_LABELS: Record<import("@/types/api").MemberRole, string> = {
+  super_admin: "Super Admin",
+  org_admin: "Admin",
+  project_manager: "Project Manager",
+  team_lead: "Team Lead",
+  employee: "Member",
+  client: "Client",
+  freelancer: "Freelancer",
+};
+
+/** Roles an org admin can invite people as (super_admin is platform-level, never invited). */
+export const INVITABLE_ROLES = [
+  "employee",
+  "team_lead",
+  "project_manager",
+  "org_admin",
+  "freelancer",
+  "client",
+] as const;

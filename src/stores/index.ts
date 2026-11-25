@@ -1,62 +1,45 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import type { Task, TaskStatus, Priority } from "@/types";
-import { tasks as initialTasks } from "@/lib/mock-data";
 
+export type TaskView = "list" | "kanban" | "calendar" | "timeline";
+
+/**
+ * UI state for the task screens only — which task is open, selection,
+ * filter/view, modal flags. Task data itself lives in react-query
+ * (hooks/use-tasks.ts), never here.
+ */
 interface TaskStore {
-  tasks: Task[];
   selectedTaskIds: string[];
   activeTaskId: string | null;
   isCreateModalOpen: boolean;
   isDetailDrawerOpen: boolean;
+  /** Prefills for the create modal (e.g. "Add Task" inside a project). */
+  createDefaults: { projectId?: string };
   filter: string;
-  view: "list" | "kanban" | "calendar" | "timeline";
-  setTasks: (tasks: Task[]) => void;
-  updateTask: (id: string, updates: Partial<Task>) => void;
-  updateTaskStatus: (id: string, status: TaskStatus) => void;
-  toggleTaskComplete: (id: string) => void;
-  deleteTask: (id: string) => void;
+  view: TaskView;
+  /** Opens the detail drawer on a task. */
+  openTask: (id: string) => void;
+  closeTask: () => void;
   selectTask: (id: string) => void;
   deselectTask: (id: string) => void;
   clearSelection: () => void;
   setActiveTask: (id: string | null) => void;
-  setCreateModalOpen: (open: boolean) => void;
+  setCreateModalOpen: (open: boolean, defaults?: { projectId?: string }) => void;
   setDetailDrawerOpen: (open: boolean) => void;
   setFilter: (filter: string) => void;
-  setView: (view: "list" | "kanban" | "calendar" | "timeline") => void;
-  addTask: (task: Task) => void;
+  setView: (view: TaskView) => void;
 }
 
 export const useTaskStore = create<TaskStore>((set) => ({
-  tasks: initialTasks,
   selectedTaskIds: [],
   activeTaskId: null,
   isCreateModalOpen: false,
   isDetailDrawerOpen: false,
+  createDefaults: {},
   filter: "all",
   view: "list",
-  setTasks: (tasks) => set({ tasks }),
-  updateTask: (id, updates) =>
-    set((state) => ({
-      tasks: state.tasks.map((t) => (t.id === id ? { ...t, ...updates } : t)),
-    })),
-  updateTaskStatus: (id, status) =>
-    set((state) => ({
-      tasks: state.tasks.map((t) => (t.id === id ? { ...t, status } : t)),
-    })),
-  toggleTaskComplete: (id) =>
-    set((state) => ({
-      tasks: state.tasks.map((t) =>
-        t.id === id
-          ? { ...t, status: t.status === "done" ? "not_started" : "done" }
-          : t
-      ),
-    })),
-  deleteTask: (id) =>
-    set((state) => ({
-      tasks: state.tasks.filter((t) => t.id !== id),
-      selectedTaskIds: state.selectedTaskIds.filter((sid) => sid !== id),
-    })),
+  openTask: (id) => set({ activeTaskId: id, isDetailDrawerOpen: true }),
+  closeTask: () => set({ activeTaskId: null, isDetailDrawerOpen: false }),
   selectTask: (id) =>
     set((state) => ({
       selectedTaskIds: state.selectedTaskIds.includes(id)
@@ -69,11 +52,11 @@ export const useTaskStore = create<TaskStore>((set) => ({
     })),
   clearSelection: () => set({ selectedTaskIds: [] }),
   setActiveTask: (id) => set({ activeTaskId: id }),
-  setCreateModalOpen: (open) => set({ isCreateModalOpen: open }),
+  setCreateModalOpen: (open, defaults) =>
+    set({ isCreateModalOpen: open, createDefaults: open ? (defaults ?? {}) : {} }),
   setDetailDrawerOpen: (open) => set({ isDetailDrawerOpen: open }),
   setFilter: (filter) => set({ filter }),
   setView: (view) => set({ view }),
-  addTask: (task) => set((state) => ({ tasks: [task, ...state.tasks] })),
 }));
 
 interface UIStore {
@@ -100,50 +83,5 @@ export const useUIStore = create<UIStore>()(
   )
 );
 
-interface AuthStore {
-  isAuthenticated: boolean;
-  user: { name: string; email: string } | null;
-  login: (email: string) => void;
-  logout: () => void;
-}
-
-export const useAuthStore = create<AuthStore>()(
-  persist(
-    (set) => ({
-      isAuthenticated: false,
-      user: null,
-      login: (email) =>
-        set({
-          isAuthenticated: true,
-          user: { name: "Priya Sharma", email },
-        }),
-      logout: () => set({ isAuthenticated: false, user: null }),
-    }),
-    { name: "asgn-auth" }
-  )
-);
-
-interface NotificationStore {
-  notifications: import("@/types").Notification[];
-  markAsRead: (id: string) => void;
-  markAllAsRead: () => void;
-  dismiss: (id: string) => void;
-}
-
-export const useNotificationStore = create<NotificationStore>((set) => ({
-  notifications: [],
-  markAsRead: (id) =>
-    set((state) => ({
-      notifications: state.notifications.map((n) =>
-        n.id === id ? { ...n, read: true } : n
-      ),
-    })),
-  markAllAsRead: () =>
-    set((state) => ({
-      notifications: state.notifications.map((n) => ({ ...n, read: true })),
-    })),
-  dismiss: (id) =>
-    set((state) => ({
-      notifications: state.notifications.filter((n) => n.id !== id),
-    })),
-}));
+export { useAuthStore } from "./auth-store";
+export type { AuthUser } from "./auth-store";
