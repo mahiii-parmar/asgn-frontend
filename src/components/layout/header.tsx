@@ -4,15 +4,15 @@ import { Search, Bell, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Avatar } from "@/components/shared/avatar";
 import { SearchModal } from "@/components/shared/search-modal";
-import { useUIStore, useTaskStore, useNotificationStore } from "@/stores";
-import { currentUser } from "@/lib/mock-data";
+import { useUIStore, useTaskStore, useAuthStore } from "@/stores";
+import { useUnreadCount } from "@/hooks/use-notifications";
 import Link from "next/link";
 
 export function Header() {
   const { searchOpen, setSearchOpen } = useUIStore();
   const { setCreateModalOpen } = useTaskStore();
-  const notifications = useNotificationStore((s) => s.notifications);
-  const unreadCount = notifications.filter((n) => !n.read).length;
+  const user = useAuthStore((s) => s.user);
+  const unreadCount = useUnreadCount().data ?? 0;
 
   return (
     <>
@@ -46,13 +46,13 @@ export function Header() {
             <Bell className="h-5 w-5 text-slate-600 dark:text-slate-400" />
             {unreadCount > 0 && (
               <span className="absolute -top-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-rose-500 text-[10px] font-bold text-white">
-                {unreadCount}
+                {unreadCount > 99 ? "99+" : unreadCount}
               </span>
             )}
           </Link>
 
           <Link href="/settings" aria-label="User settings">
-            <Avatar name={currentUser.name} size="sm" showOnline isOnline />
+            <Avatar name={user?.name ?? ""} src={user?.avatar ?? undefined} size="sm" showOnline isOnline />
           </Link>
         </div>
       </header>

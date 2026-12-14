@@ -6,16 +6,17 @@ import { AvatarGroup } from "@/components/shared/avatar";
 import { ProgressBar } from "@/components/shared/metric-card";
 import { Badge } from "@/components/shared/badge";
 import { cn } from "@/lib/utils";
-import type { Project } from "@/types";
+import type { Project, ProjectStatus } from "@/types";
 
 interface ProjectCardProps {
   project: Project;
   view?: "grid" | "list";
 }
 
-const statusLabels = {
+const statusLabels: Record<ProjectStatus, string> = {
   active: "Active",
   on_hold: "On Hold",
+  archived: "Archived",
   completed: "Completed",
 };
 
@@ -69,7 +70,7 @@ export function ProjectCard({ project, view = "grid" }: ProjectCardProps) {
           <span>{project.completedCount}/{project.taskCount} tasks</span>
           <Badge className={cn(
             project.status === "active" && "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300",
-            project.status === "on_hold" && "bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300",
+            (project.status === "on_hold" || project.status === "archived") && "bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300",
             project.status === "completed" && "bg-slate-100 text-slate-600"
           )}>
             {statusLabels[project.status]}

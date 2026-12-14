@@ -4,7 +4,7 @@ import { memo } from "react";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { format } from "date-fns";
-import { GripVertical, Paperclip, ListChecks } from "lucide-react";
+import { GripVertical, MessageSquare, Paperclip } from "lucide-react";
 import { Avatar } from "@/components/shared/avatar";
 import { PriorityIcon } from "@/components/shared/badge";
 import { cn } from "@/lib/utils";
@@ -57,20 +57,20 @@ export const TaskCard = memo(function TaskCard({ task, onClick }: TaskCardProps)
           <div className="mt-2 flex items-center justify-between">
             <div className="flex -space-x-1">
               {task.assignees.slice(0, 2).map((a) => (
-                <Avatar key={a.id} name={a.name} size="xs" className="ring-1 ring-white dark:ring-slate-800" />
+                <Avatar key={a.id} name={a.name} src={a.avatar ?? undefined} size="xs" className="ring-1 ring-white dark:ring-slate-800" />
               ))}
             </div>
             <div className="flex items-center gap-2 text-muted-foreground">
-              {task.subtasks.length > 0 && (
+              {task.commentCount > 0 && (
                 <span className="flex items-center gap-0.5 text-xs">
-                  <ListChecks className="h-3 w-3" />
-                  {task.subtasks.filter((s) => s.completed).length}/{task.subtasks.length}
+                  <MessageSquare className="h-3 w-3" />
+                  {task.commentCount}
                 </span>
               )}
-              {task.attachments.length > 0 && (
+              {task.attachmentCount > 0 && (
                 <span className="flex items-center gap-0.5 text-xs">
                   <Paperclip className="h-3 w-3" />
-                  {task.attachments.length}
+                  {task.attachmentCount}
                 </span>
               )}
               {task.storyPoints && (

@@ -58,3 +58,30 @@ export function ListSkeleton({ count = 5 }: { count?: number }) {
     </div>
   );
 }
+
+/** Failed query: shows the API's (already user-readable) message and a retry button. */
+export function ErrorState({
+  error,
+  onRetry,
+  className,
+}: {
+  error: unknown;
+  onRetry?: () => void;
+  className?: string;
+}) {
+  const message = error instanceof Error ? error.message : "Something went wrong.";
+  return (
+    <div
+      role="alert"
+      className={cn("flex flex-col items-center justify-center py-10 px-4 text-center", className)}
+    >
+      <p className="text-sm font-medium text-rose-600 dark:text-rose-400">Couldn&apos;t load this</p>
+      <p className="mt-1 max-w-sm text-sm text-muted-foreground">{message}</p>
+      {onRetry && (
+        <Button variant="outline" size="sm" onClick={onRetry} className="mt-4">
+          Try again
+        </Button>
+      )}
+    </div>
+  );
+}

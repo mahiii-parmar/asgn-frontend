@@ -68,7 +68,7 @@ export function Avatar({
 }
 
 interface AvatarGroupProps {
-  users: { name: string; avatar?: string }[];
+  users: { name: string; avatar?: string | null }[];
   max?: number;
   size?: AvatarProps["size"];
 }
@@ -83,7 +83,7 @@ export function AvatarGroup({ users, max = 4, size = "sm" }: AvatarGroupProps) {
         <Avatar
           key={i}
           name={user.name}
-          src={user.avatar}
+          src={user.avatar ?? undefined}
           size={size}
           className="ring-2 ring-white dark:ring-slate-800"
         />

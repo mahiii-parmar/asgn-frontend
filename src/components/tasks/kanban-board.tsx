@@ -6,6 +6,7 @@ import {
   DragOverlay,
   closestCorners,
   KeyboardSensor,
+  useDroppable,
   PointerSensor,
   useSensor,
   useSensors,
@@ -21,16 +22,32 @@ import { Plus } from "lucide-react";
 import { TaskCard } from "./task-card";
 import { Button } from "@/components/ui/button";
 import { KANBAN_COLUMNS, STATUS_CONFIG } from "@/lib/constants";
-import { useTaskStore } from "@/stores";
 import { cn } from "@/lib/utils";
 import type { Task, TaskStatus } from "@/types";
 
-interface KanbanBoardProps {
-  onTaskClick?: (id: string) => void;
+/** A column body that accepts drops even when it has no cards (the column id is the target). */
+function ColumnDropZone({ id, children }: { id: string; children: React.ReactNode }) {
+  const { setNodeRef, isOver } = useDroppable({ id });
+  return (
+    <div
+      ref={setNodeRef}
+      className={cn("space-y-2 p-2 min-h-[200px] rounded-xl transition-colors", isOver && "bg-indigo-50/60 dark:bg-indigo-900/20")}
+    >
+      {children}
+    </div>
+  );
 }
 
-export function KanbanBoard({ onTaskClick }: KanbanBoardProps) {
-  const { tasks, updateTaskStatus } = useTaskStore();
+interface KanbanBoardProps {
+  tasks: Task[];
+  onTaskClick?: (id: string) => void;
+  /** Called when a card is dropped in another column. */
+  onStatusChange: (id: string, status: TaskStatus) => void;
+  /** "Add Task" under a column. */
+  onAddTask?: () => void;
+}
+
+export function KanbanBoard({ tasks, onTaskClick, onStatusChange, onAddTask }: KanbanBoardProps) {
   const [activeId, setActiveId] = useState<string | null>(null);
 
   const sensors = useSensors(
@@ -42,7 +59,6 @@ export function KanbanBoard({ onTaskClick }: KanbanBoardProps) {
     return KANBAN_COLUMNS.map((col) => ({
       ...col,
       tasks: tasks.filter((t) => t.status === col.id),
-      totalSP: tasks.filter((t) => t.status === col.id).reduce((sum, t) => sum + (t.storyPoints || 0), 0),
     }));
   }, [tasks]);
 
@@ -69,8 +85,9 @@ export function KanbanBoard({ onTaskClick }: KanbanBoardProps) {
       if (overTask) newStatus = overTask.status;
     }
 
-    if (newStatus) {
-      updateTaskStatus(taskId, newStatus);
+    const current = tasks.find((t) => t.id === taskId)?.status;
+    if (newStatus && newStatus !== current) {
+      onStatusChange(taskId, newStatus);
     }
   };
 
@@ -94,19 +111,19 @@ export function KanbanBoard({ onTaskClick }: KanbanBoardProps) {
               <div>
                 <h3 className="text-sm font-semibold">{column.title}</h3>
                 <p className="text-xs text-muted-foreground">
-                  {column.tasks.length} tasks · {column.totalSP} SP
+                  {column.tasks.length} task{column.tasks.length === 1 ? "" : "s"}
                 </p>
               </div>
             </div>
             <SortableContext items={column.tasks.map((t) => t.id)} strategy={verticalListSortingStrategy}>
-              <div className="space-y-2 p-2 min-h-[200px]" id={column.id}>
+              <ColumnDropZone id={column.id}>
                 {column.tasks.map((task) => (
                   <TaskCard key={task.id} task={task} onClick={onTaskClick} />
                 ))}
-              </div>
+              </ColumnDropZone>
             </SortableContext>
             <div className="p-2">
-              <Button variant="ghost" size="sm" className="w-full text-muted-foreground">
+              <Button variant="ghost" size="sm" className="w-full text-muted-foreground" onClick={onAddTask}>
                 <Plus className="h-4 w-4" />
                 Add Task
               </Button>

@@ -1,4 +1,5 @@
 import * as React from "react";
+import { Eye, EyeOff } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> {
@@ -10,18 +11,34 @@ export interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> 
 const Input = React.forwardRef<HTMLInputElement, InputProps>(
   ({ className, type, label, error, floating, id, ...props }, ref) => {
     const inputId = id || React.useId();
+    const [showPassword, setShowPassword] = React.useState(false);
+    const isPassword = type === "password";
+    const resolvedType = isPassword && showPassword ? "text" : type;
+
+    const toggle = isPassword && (
+      <button
+        type="button"
+        onClick={() => setShowPassword((v) => !v)}
+        className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+        aria-label={showPassword ? "Hide password" : "Show password"}
+        tabIndex={-1}
+      >
+        {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+      </button>
+    );
 
     if (floating && label) {
       return (
         <div className="relative">
           <input
-            type={type}
+            type={resolvedType}
             id={inputId}
             className={cn(
               "peer w-full rounded-lg border border-slate-200 bg-white px-4 pt-6 pb-2 text-sm outline-none transition-colors",
               "focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20",
               "dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100",
               "placeholder:text-transparent",
+              isPassword && "pr-10",
               error && "border-rose-500 focus:border-rose-500 focus:ring-rose-500/20",
               className
             )}
@@ -41,6 +58,7 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
           >
             {label}
           </label>
+          {toggle}
           {error && (
             <p id={`${inputId}-error`} className="mt-1 text-xs text-rose-500" role="alert">
               {error}
@@ -57,21 +75,25 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
             {label}
           </label>
         )}
-        <input
-          type={type}
-          id={inputId}
-          className={cn(
-            "flex h-10 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm",
-            "focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none transition-colors",
-            "dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100",
-            "disabled:cursor-not-allowed disabled:opacity-50",
-            error && "border-rose-500",
-            className
-          )}
-          ref={ref}
-          aria-invalid={!!error}
-          {...props}
-        />
+        <div className="relative">
+          <input
+            type={resolvedType}
+            id={inputId}
+            className={cn(
+              "flex h-10 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm",
+              "focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none transition-colors",
+              "dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100",
+              "disabled:cursor-not-allowed disabled:opacity-50",
+              isPassword && "pr-10",
+              error && "border-rose-500",
+              className
+            )}
+            ref={ref}
+            aria-invalid={!!error}
+            {...props}
+          />
+          {toggle}
+        </div>
         {error && (
           <p className="text-xs text-rose-500" role="alert">
             {error}

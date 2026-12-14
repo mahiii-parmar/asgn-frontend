@@ -18,8 +18,11 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Breadcrumb } from "@/components/shared/breadcrumb";
 import { PriorityIcon } from "@/components/shared/badge";
-import { tasks } from "@/lib/mock-data";
+import { ErrorState, LoadingSkeleton } from "@/components/shared/empty-state";
+import { useTasks } from "@/hooks/use-tasks";
 import { PRIORITY_CONFIG } from "@/lib/constants";
+import type { TaskQuery } from "@/lib/tasks-api";
+import { useTaskStore } from "@/stores";
 import { cn } from "@/lib/utils";
 import type { Task } from "@/types";
 
@@ -33,10 +36,22 @@ export default function CalendarPage() {
   const calendarStart = startOfWeek(monthStart);
   const calendarEnd = endOfWeek(monthEnd);
   const days = eachDayOfInterval({ start: calendarStart, end: calendarEnd });
+  const openTask = useTaskStore((s) => s.openTask);
+
+  // Everything due inside the visible grid (incl. the leading/trailing days of other months).
+  // A fresh object each render is fine: react-query compares query keys by value.
+  const rangeQuery: TaskQuery = {
+    dueFrom: calendarStart.toISOString(),
+    dueTo: calendarEnd.toISOString(), // endOfWeek is already 23:59:59.999 of the last day
+    sort: "dueAt:asc",
+    limit: 100,
+  };
+  const dated = useTasks(rangeQuery);
+  const undated = useTasks({ undated: true, open: true, limit: 5 });
 
   const tasksByDate = useMemo(() => {
     const map = new Map<string, Task[]>();
-    tasks.forEach((task) => {
+    (dated.data?.data ?? []).forEach((task) => {
       if (task.dueDate) {
         const key = format(new Date(task.dueDate), "yyyy-MM-dd");
         if (!map.has(key)) map.set(key, []);
@@ -44,10 +59,9 @@ export default function CalendarPage() {
       }
     });
     return map;
-  }, []);
+  }, [dated.data]);
 
   const selectedTasks = tasksByDate.get(format(selectedDate, "yyyy-MM-dd")) || [];
-  const undatedTasks = tasks.filter((t) => !t.dueDate);
 
   return (
     <div className="space-y-6">
@@ -90,6 +104,7 @@ export default function CalendarPage() {
               <div key={d} className="text-center text-xs font-medium text-muted-foreground py-2">{d}</div>
             ))}
           </div>
+          {dated.isError && <ErrorState error={dated.error} onRetry={() => dated.refetch()} />}
           <div className="grid grid-cols-7 gap-px">
             {days.map((day) => {
               const dayTasks = tasksByDate.get(format(day, "yyyy-MM-dd")) || [];
@@ -142,12 +157,18 @@ export default function CalendarPage() {
             ) : (
               <div className="space-y-2">
                 {selectedTasks.map((task) => (
-                  <div key={task.id} className="rounded-lg border border-slate-100 p-3 dark:border-slate-700">
+                  <button
+                    key={task.id}
+                    type="button"
+                    onClick={() => openTask(task.id)}
+                    className="w-full rounded-lg border border-slate-100 p-3 text-left hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-700/50"
+                  >
                     <p className="text-sm font-medium">{task.title}</p>
                     <div className="flex items-center gap-2 mt-1">
                       <PriorityIcon priority={task.priority} showLabel />
+                      <span className="text-xs text-muted-foreground truncate">{task.projectName}</span>
                     </div>
-                  </div>
+                  </button>
                 ))}
               </div>
             )}
@@ -155,17 +176,33 @@ export default function CalendarPage() {
 
           <div className="rounded-2xl border border-slate-100 bg-white p-4 dark:border-slate-700 dark:bg-slate-800">
             <h3 className="font-semibold mb-3 text-sm">No Due Date</h3>
-            <div className="space-y-2">
-              {undatedTasks.slice(0, 3).map((task) => (
-                <div key={task.id} className="text-sm p-2 rounded-lg bg-slate-50 dark:bg-slate-900 cursor-grab">
-                  {task.title}
-                </div>
-              ))}
-            </div>
+            {undated.isError ? (
+              <ErrorState error={undated.error} onRetry={() => undated.refetch()} />
+            ) : !undated.data ? (
+              <LoadingSkeleton className="h-16 w-full" />
+            ) : undated.data.data.length === 0 ? (
+              <p className="text-sm text-muted-foreground">Every open task has a due date.</p>
+            ) : (
+              <div className="space-y-2">
+                {undated.data.data.map((task) => (
+                  <button
+                    key={task.id}
+                    type="button"
+                    onClick={() => openTask(task.id)}
+                    className="w-full text-left text-sm p-2 rounded-lg bg-slate-50 hover:bg-slate-100 dark:bg-slate-900 dark:hover:bg-slate-700/50"
+                  >
+                    {task.title}
+                  </button>
+                ))}
+                {undated.data.total > undated.data.data.length && (
+                  <p className="text-xs text-muted-foreground">+{undated.data.total - undated.data.data.length} more</p>
+                )}
+              </div>
+            )}
           </div>
 
-          <div className="rounded-xl border border-slate-100 bg-emerald-50 p-3 dark:border-emerald-900/30 dark:bg-emerald-900/10">
-            <p className="text-xs font-medium text-emerald-700 dark:text-emerald-400">Google Calendar synced ✓</p>
+          <div className="rounded-xl border border-slate-100 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-900/40">
+            <p className="text-xs text-muted-foreground">Google Calendar sync isn&apos;t connected yet.</p>
           </div>
         </div>
       </div>

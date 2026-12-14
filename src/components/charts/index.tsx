@@ -53,7 +53,8 @@ export function DonutChart({ data, centerLabel }: DonutChartProps) {
   );
 }
 
-export function HorizontalBarChart({ data }: { data: { name: string; tasks: number; capacity: number }[] }) {
+/** `capacity` is optional — the backend has no capacity concept yet, and only `tasks` is drawn. */
+export function HorizontalBarChart({ data }: { data: { name: string; tasks: number; capacity?: number }[] }) {
   return (
     <ResponsiveContainer width="100%" height={data.length * 40 + 20}>
       <BarChart data={data} layout="vertical" margin={{ left: 20 }}>
@@ -95,15 +96,16 @@ export function BarChartComponent({ data }: { data: { name: string; completed: n
   );
 }
 
-export function LineChartComponent({ data }: { data: { day: number; score: number }[] }) {
+/** `score: null` = no rating that day — drawn as a gap-bridging line, not a dip to 0. */
+export function LineChartComponent({ data }: { data: { day: number | string; score: number | null }[] }) {
   return (
     <ResponsiveContainer width="100%" height={200}>
       <LineChart data={data}>
         <CartesianGrid strokeDasharray="3 3" className="stroke-slate-200 dark:stroke-slate-700" />
         <XAxis dataKey="day" tick={{ fontSize: 10 }} interval={4} />
-        <YAxis domain={[3.5, 5]} tick={{ fontSize: 12 }} />
+        <YAxis domain={[0, 5]} tick={{ fontSize: 12 }} />
         <Tooltip />
-        <Line type="monotone" dataKey="score" stroke="#4F46E5" strokeWidth={2} dot={false} />
+        <Line type="monotone" dataKey="score" stroke="#4F46E5" strokeWidth={2} dot={{ r: 3 }} connectNulls />
       </LineChart>
     </ResponsiveContainer>
   );
