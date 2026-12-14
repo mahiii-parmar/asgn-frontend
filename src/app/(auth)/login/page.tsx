@@ -17,6 +17,7 @@ import {
   type MembershipOption,
 } from "@/lib/auth-api";
 import { ApiError } from "@/lib/api-client";
+import { getExistingFcmToken } from "@/lib/firebase";
 
 const schema = z.object({
   email: z.string().email("Invalid email address"),
@@ -55,9 +56,11 @@ export default function LoginPage() {
   const onSubmit = async (data: FormData) => {
     setLoading(true);
     try {
+      const firebaseToken = await getExistingFcmToken();
       const result = await authApi.login({
         email: data.email,
         password: data.password,
+        ...(firebaseToken ? { firebaseToken } : {}),
       });
       if (isOrgSelectionRequired(result)) {
         setOrgSelectToken(result.orgSelectToken);
@@ -80,7 +83,12 @@ export default function LoginPage() {
     if (!orgSelectToken) return;
     setLoading(true);
     try {
-      const tokens = await authApi.selectOrg({ orgSelectToken, orgId });
+      const firebaseToken = await getExistingFcmToken();
+      const tokens = await authApi.selectOrg({
+        orgSelectToken,
+        orgId,
+        ...(firebaseToken ? { firebaseToken } : {}),
+      });
       await completeLogin(tokens);
     } catch (err) {
       toast.error(

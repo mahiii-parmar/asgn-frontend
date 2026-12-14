@@ -9,6 +9,11 @@ import {
   type InfiniteData,
 } from "@tanstack/react-query";
 import { toast } from "sonner";
+import {
+  isFirebaseConfigured,
+  requestFcmToken,
+  subscribeForegroundMessages,
+} from "@/lib/firebase";
 import { notificationsApi } from "@/lib/notifications-api";
 import { queryKeys } from "@/lib/query-keys";
 import { getNotificationSocket } from "@/lib/socket";
@@ -118,6 +123,7 @@ export function useNotificationActions() {
 export function useNotificationSocket(): void {
   const qc = useQueryClient();
   const token = useAuthStore((s) => s.accessToken);
+  const refreshToken = useAuthStore((s) => s.refreshToken);
 
   useEffect(() => {
     if (!token) return;
@@ -127,10 +133,52 @@ export function useNotificationSocket(): void {
       toast(notificationText(n));
     };
     socket.on("notification.new", onNew);
+
+    // Automatically request notification permission (if not denied), generate
+    // the FCM token, and register it with the backend session.
+    if (
+      typeof window !== "undefined" &&
+      "Notification" in window &&
+      Notification.permission !== "denied" &&
+      isFirebaseConfigured()
+    ) {
+      requestFcmToken()
+        .then(async ({ token: fcmToken }) => {
+          if (!fcmToken) return;
+          const lastSent = sessionStorage.getItem("asgn_fcm_token");
+          if (lastSent === fcmToken) return;
+          await notificationsApi.registerDeviceToken({
+            firebaseToken: fcmToken,
+            ...(refreshToken ? { refreshToken } : {}),
+          });
+          sessionStorage.setItem("asgn_fcm_token", fcmToken);
+        })
+        .catch(() => {
+          // Best-effort push setup; user can also trigger manually in Settings.
+        });
+    }
+
+    let unsubscribeFcm: (() => void) | undefined;
+    let active = true;
+    subscribeForegroundMessages((payload) => {
+      if (!active) return;
+      qc.invalidateQueries({ queryKey: queryKeys.notifications.all });
+      const title = payload.notification?.title;
+      const body = payload.notification?.body;
+      if (title) {
+        toast(body ? `${title}: ${body}` : title);
+      }
+    }).then((unsub) => {
+      if (active) unsubscribeFcm = unsub;
+      else unsub();
+    });
+
     return () => {
+      active = false;
       socket.off("notification.new", onNew);
+      unsubscribeFcm?.();
     };
-  }, [token, qc]);
+  }, [token, refreshToken, qc]);
 }
 
 /** The inbox sentence as plain text: `{actor} {message} {taskTitle}` (reminders have no actor). */

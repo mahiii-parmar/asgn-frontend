@@ -51,10 +51,10 @@ export const authApi = {
   resendOtp: (data: { email: string; purpose?: "email_verification" | "password_reset" }) =>
     apiClient.post<{ sent: true }>("/auth/resend-otp", data, { skipAuth: true }),
 
-  login: (data: { email: string; password: string }) =>
+  login: (data: { email: string; password: string; firebaseToken?: string }) =>
     apiClient.post<LoginResult>("/auth/login", data, { skipAuth: true }),
 
-  selectOrg: (data: { orgSelectToken: string; orgId: string }) =>
+  selectOrg: (data: { orgSelectToken: string; orgId: string; firebaseToken?: string }) =>
     apiClient.post<TokenPair>("/auth/select-org", data, { skipAuth: true }),
 
   switchOrg: (data: { orgId: string; refreshToken?: string }) =>
