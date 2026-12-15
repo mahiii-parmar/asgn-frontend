@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -87,6 +87,8 @@ export default function RegisterPage() {
   const [formData, setFormData] = useState<Partial<Step1 & Step2 & Step3>>({});
   const [otp, setOtp] = useState(["", "", "", "", "", ""]);
   const [loading, setLoading] = useState(false);
+  const [invitationToken, setInvitationToken] = useState<string | null>(null);
+  const [emailVerified, setEmailVerified] = useState(false);
   const router = useRouter();
   const setSession = useAuthStore((s) => s.setSession);
   const refreshProfile = useAuthStore((s) => s.refreshProfile);
@@ -97,6 +99,10 @@ export default function RegisterPage() {
     resolver: zodResolver(step3Schema),
     defaultValues: { terms: false },
   });
+
+  useEffect(() => {
+    setInvitationToken(new URLSearchParams(window.location.search).get("invitationToken"));
+  }, []);
 
   const handleStep1 = async (data: Step1) => {
     setLoading(true);
@@ -133,6 +139,7 @@ export default function RegisterPage() {
     try {
       await authApi.verifyOtp({ email: formData.email, otp: code });
       // Create the organization and receive an org-scoped session in step 3.
+      setEmailVerified(true);
       setStep(3);
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : "Verification failed. Please try again.");
@@ -166,6 +173,25 @@ export default function RegisterPage() {
       setStep(4);
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : "Could not set up your organization.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleAcceptInvitation = async () => {
+    if (!invitationToken || !formData.email || !formData.password || !emailVerified) return;
+    setLoading(true);
+    try {
+      const tokens = await authApi.completeRegistration({
+        email: formData.email,
+        password: formData.password,
+        invitationToken,
+      });
+      setSession(tokens);
+      await refreshProfile();
+      router.replace("/dashboard");
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Could not accept this invitation.");
     } finally {
       setLoading(false);
     }
@@ -274,35 +300,37 @@ export default function RegisterPage() {
           )}
 
           {step === 3 && (
-            <form onSubmit={form2.handleSubmit(handleStep2)} className="space-y-4">
-              <h2 className="text-xl font-semibold mb-4">Company Details</h2>
-              <Input label="Company Name" error={form2.formState.errors.company?.message} {...form2.register("company")} />
-              <div>
-                <label className="text-sm font-medium">Company Size</label>
-                <Select onValueChange={(v) => form2.setValue("size", v)}>
-                  <SelectTrigger className="mt-1.5"><SelectValue placeholder="Select size" /></SelectTrigger>
-                  <SelectContent>
-                    {["1-10", "11-50", "51-200", "201-500", "500+"].map((s) => (
-                      <SelectItem key={s} value={s}>{s} employees</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+            invitationToken ? (
+              <div className="space-y-4">
+                <h2 className="text-xl font-semibold">Join your team</h2>
+                <p className="text-sm text-muted-foreground">Your email is verified. Accept the invitation to join the organization.</p>
+                <Button type="button" className="w-full" loading={loading} disabled={!emailVerified} onClick={handleAcceptInvitation}>Accept invitation</Button>
               </div>
-              <div>
-                <label className="text-sm font-medium">Industry</label>
-                <Select onValueChange={(v) => form2.setValue("industry", v)}>
-                  <SelectTrigger className="mt-1.5"><SelectValue placeholder="Select industry" /></SelectTrigger>
-                  <SelectContent>
-                    {["CA / Finance", "Logistics", "Agency", "IT / Software", "Manufacturing", "Other"].map((i) => (
-                      <SelectItem key={i} value={i}>{i}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="flex gap-3">
-                <Button type="submit" className="flex-1" loading={loading}>Continue</Button>
-              </div>
-            </form>
+            ) : (
+              <form onSubmit={form2.handleSubmit(handleStep2)} className="space-y-4">
+                <h2 className="text-xl font-semibold mb-4">Company Details</h2>
+                <Input label="Company Name" error={form2.formState.errors.company?.message} {...form2.register("company")} />
+                <div>
+                  <label className="text-sm font-medium">Company Size</label>
+                  <Select onValueChange={(v) => form2.setValue("size", v)}>
+                    <SelectTrigger className="mt-1.5"><SelectValue placeholder="Select size" /></SelectTrigger>
+                    <SelectContent>
+                      {["1-10", "11-50", "51-200", "201-500", "500+"].map((s) => <SelectItem key={s} value={s}>{s} employees</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div>
+                  <label className="text-sm font-medium">Industry</label>
+                  <Select onValueChange={(v) => form2.setValue("industry", v)}>
+                    <SelectTrigger className="mt-1.5"><SelectValue placeholder="Select industry" /></SelectTrigger>
+                    <SelectContent>
+                      {["CA / Finance", "Logistics", "Agency", "IT / Software", "Manufacturing", "Other"].map((i) => <SelectItem key={i} value={i}>{i}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <Button type="submit" className="w-full" loading={loading}>Continue</Button>
+              </form>
+            )
           )}
 
           {step === 4 && (

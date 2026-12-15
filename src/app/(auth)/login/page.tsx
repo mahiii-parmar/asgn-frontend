@@ -50,7 +50,9 @@ export default function LoginPage() {
   }) => {
     setSession(tokens);
     await refreshProfile();
-    router.push("/dashboard");
+    const returnTo = new URLSearchParams(window.location.search).get("returnTo");
+    const safeReturnTo = returnTo?.startsWith("/") && !returnTo.startsWith("//") ? returnTo : null;
+    router.replace(safeReturnTo ?? "/dashboard");
   };
 
   const onSubmit = async (data: FormData) => {
