@@ -48,6 +48,9 @@ export const authApi = {
   verifyOtp: (data: { email: string; otp: string }) =>
     apiClient.post<{ verified: true }>("/auth/verify-otp", data, { skipAuth: true }),
 
+  completeRegistration: (data: { email: string; password: string; organizationName: string; timezone?: string }) =>
+    apiClient.post<TokenPair>("/auth/complete-registration", data, { skipAuth: true }),
+
   resendOtp: (data: { email: string; purpose?: "email_verification" | "password_reset" }) =>
     apiClient.post<{ sent: true }>("/auth/resend-otp", data, { skipAuth: true }),
 

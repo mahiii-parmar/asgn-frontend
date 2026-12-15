@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { useForm } from "react-hook-form";
+import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
@@ -37,7 +37,7 @@ const step2Schema = z.object({
 
 const step3Schema = z.object({
   invites: z.string().optional(),
-  terms: z.literal(true, { message: "You must accept the terms" }),
+  terms: z.boolean().refine((accepted) => accepted, "You must accept the terms"),
 });
 
 type Step1 = z.infer<typeof step1Schema>;
@@ -93,7 +93,10 @@ export default function RegisterPage() {
 
   const form1 = useForm<Step1>({ resolver: zodResolver(step1Schema) });
   const form2 = useForm<Step2>({ resolver: zodResolver(step2Schema) });
-  const form3 = useForm<Step3>({ resolver: zodResolver(step3Schema) });
+  const form3 = useForm<Step3>({
+    resolver: zodResolver(step3Schema),
+    defaultValues: { terms: false },
+  });
 
   const handleStep1 = async (data: Step1) => {
     setLoading(true);
@@ -129,16 +132,7 @@ export default function RegisterPage() {
     setLoading(true);
     try {
       await authApi.verifyOtp({ email: formData.email, otp: code });
-      // Verified accounts still need an explicit login to get a session —
-      // this first pair is org-less until step 3 creates/joins an org.
-      const tokens = await authApi.login({ email: formData.email, password: formData.password });
-      if ("requiresOrgSelection" in tokens) {
-        // A brand-new registrant can't already have >1 membership; treat as unexpected.
-        toast.error("Something went wrong finishing sign up. Please sign in manually.");
-        router.push("/login");
-        return;
-      }
-      setSession(tokens);
+      // Create the organization and receive an org-scoped session in step 3.
       setStep(3);
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : "Verification failed. Please try again.");
@@ -160,9 +154,13 @@ export default function RegisterPage() {
   const handleStep2 = async (data: Step2) => {
     setLoading(true);
     try {
-      const org = await authApi.createOrg({ name: data.company, timezone: "Asia/Kolkata" });
-      const refreshToken = useAuthStore.getState().refreshToken ?? undefined;
-      const tokens = await authApi.switchOrg({ orgId: org.id, refreshToken });
+      if (!formData.email || !formData.password) throw new Error("Registration details are missing. Please start again.");
+      const tokens = await authApi.completeRegistration({
+        email: formData.email,
+        password: formData.password,
+        organizationName: data.company,
+        timezone: "Asia/Kolkata",
+      });
       setSession(tokens);
       setFormData((prev) => ({ ...prev, ...data }));
       setStep(4);
@@ -316,10 +314,24 @@ export default function RegisterPage() {
                 placeholder="Enter email addresses, one per line"
                 {...form3.register("invites")}
               />
-              <label className="flex items-start gap-2 text-sm">
-                <Checkbox {...form3.register("terms")} className="mt-0.5" />
-                <span>I agree to the <Link href="#" className="text-indigo-600 underline">Terms of Service</Link> and <Link href="#" className="text-indigo-600 underline">Privacy Policy</Link></span>
-              </label>
+              <div className="space-y-1">
+                <label className="flex items-start gap-2 text-sm">
+                  <Controller
+                    name="terms"
+                    control={form3.control}
+                    render={({ field }) => (
+                      <Checkbox
+                        checked={field.value}
+                        onCheckedChange={(checked) => field.onChange(checked === true)}
+                        onBlur={field.onBlur}
+                        ref={field.ref}
+                        className="mt-0.5"
+                      />
+                    )}
+                  />
+                  <span>I agree to the <Link href="#" className="text-indigo-600 underline">Terms of Service</Link> and <Link href="#" className="text-indigo-600 underline">Privacy Policy</Link></span>
+                </label>
+              </div>
               {form3.formState.errors.terms && (
                 <p className="text-xs text-rose-500">{form3.formState.errors.terms.message}</p>
               )}

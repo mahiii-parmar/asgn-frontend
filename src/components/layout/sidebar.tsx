@@ -23,6 +23,7 @@ import { Avatar } from "@/components/shared/avatar";
 import { useProjectList } from "@/hooks/use-org";
 import { OrgSwitcher } from "./org-switcher";
 import { useTheme } from "next-themes";
+import { readAccessToken } from "@/lib/session";
 
 const iconMap = {
   Home,
@@ -39,6 +40,8 @@ export function Sidebar() {
   const pathname = usePathname();
   const { sidebarCollapsed, toggleSidebar } = useUIStore();
   const { logout, user } = useAuthStore();
+  const accessToken = useAuthStore((s) => s.accessToken);
+  const isSuperAdmin = readAccessToken(accessToken)?.role === "super_admin";
   const projects = useProjectList();
   const { theme, setTheme } = useTheme();
 
@@ -96,6 +99,22 @@ export function Sidebar() {
             </Link>
           );
         })}
+
+        {isSuperAdmin && (
+          <Link
+            href="/admin/organizations"
+            className={cn(
+              "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
+              pathname.startsWith("/admin/organizations")
+                ? "bg-indigo-50 text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-300"
+                : "text-slate-600 hover:bg-slate-50 dark:text-slate-400 dark:hover:bg-slate-800",
+              sidebarCollapsed && "justify-center px-2",
+            )}
+          >
+            <Users className="h-5 w-5 shrink-0" />
+            {!sidebarCollapsed && <span>Platform access</span>}
+          </Link>
+        )}
 
         {!sidebarCollapsed && (
           <div className="pt-4">
