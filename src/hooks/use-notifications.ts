@@ -145,13 +145,16 @@ export function useNotificationSocket(): void {
       requestFcmToken()
         .then(async ({ token: fcmToken }) => {
           if (!fcmToken) return;
-          const lastSent = sessionStorage.getItem("asgn_fcm_token");
-          if (lastSent === fcmToken) return;
+          // The backend stores the FCM token on the session (refresh-token) row,
+          // so re-register whenever either side changes — keying on the FCM
+          // token alone skipped re-registration after a refresh/org switch.
+          const registrationKey = `${fcmToken}|${refreshToken ?? ""}`;
+          if (sessionStorage.getItem("asgn_fcm_token") === registrationKey) return;
           await notificationsApi.registerDeviceToken({
             firebaseToken: fcmToken,
             ...(refreshToken ? { refreshToken } : {}),
           });
-          sessionStorage.setItem("asgn_fcm_token", fcmToken);
+          sessionStorage.setItem("asgn_fcm_token", registrationKey);
         })
         .catch(() => {
           // Best-effort push setup; user can also trigger manually in Settings.
